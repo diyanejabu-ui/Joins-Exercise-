@@ -1,0 +1,275 @@
+-- 1. USERS
+CREATE OR REPLACE TEMP VIEW users AS
+SELECT * FROM VALUES
+(1, 'Nomvula', 'Johannesburg'),
+(2, 'David', 'Cape Town'),
+(3, 'Anele', 'Durban'),
+(4, 'Kabelo', 'Pretoria'),
+(5, 'Lerato', 'Port Elizabeth')
+AS t(user_id, user_name, country);
+
+
+-- 2. PLANS
+CREATE OR REPLACE TEMP VIEW plans AS
+SELECT * FROM VALUES
+(10, 'Basic', 79),
+(11, 'Standard', 129),
+(12, 'Premium', 199),
+(13, 'Family', 249),
+(14, 'Mobile', 59)
+AS t(plan_id, plan_name, monthly_price);
+
+
+-- 3. SUBSCRIPTIONS
+CREATE OR REPLACE TEMP VIEW subscriptions AS
+SELECT * FROM VALUES
+(501, 1, 10, DATE '2026-01-15'),
+(502, 2, 11, DATE '2026-02-01'),
+(503, 1, 12, DATE '2026-03-10'),
+(504, 6, 11, DATE '2026-03-20'),
+(505, 3, 13, DATE '2026-04-05')
+AS t(subscription_id, user_id, plan_id, start_date);
+
+
+-- 4. SHOWS
+CREATE OR REPLACE TEMP VIEW shows AS
+SELECT * FROM VALUES
+(701, 'Comedy Hour', 'Comedy'),
+(702, 'Crime Time', 'Drama'),
+(703, 'Tech Tales', 'Documentary'),
+(704, 'Cooking Lab', 'Lifestyle'),
+(706, 'Wild Earth', 'Documentary')
+AS t(show_id, show_title, genre);
+
+
+-- 5. VIEWING SESSIONS
+CREATE OR REPLACE TEMP VIEW viewing_sessions AS
+SELECT * FROM VALUES
+(901, 1, 701, 45),
+(902, 2, 703, 30),
+(903, 1, 702, 60),
+(904, 7, 701, 20),
+(905, 3, 705, 90)
+AS t(session_id, user_id, show_id, watch_minutes);
+
+
+SELECT * FROM users;
+SELECT * FROM plans;
+SELECT * FROM subscriptions;
+SELECT * FROM shows;
+SELECT * FROM viewing_sessions; 
+
+
+
+------------------------------------Part A — INNER JOIN (Questions 1–5)-----------------------------------------
+
+
+-- Q1: Users with subscriptions,
+shows 4 rows. Nomvula appears twice because she has two subscriptions. User 6 subscription is excluded because user 6 does not exist in users.
+-------------------------------------------------------------------------------------------------------------
+
+SELECT
+    u.user_id,
+    u.user_name,
+    s.subscription_id,
+    s.start_date
+FROM users u
+INNER JOIN subscriptions s
+    ON u.user_id = s.user_id;
+
+
+-- Q2: Subscriptions with plan details
+Connects each subscription to its plan using plan_id.
+All five subscriptions reference plans that exist
+------------------------------------------------------
+
+
+SELECT
+    s.subscription_id,
+    s.user_id,
+    p.plan_name,
+    p.monthly_price
+FROM subscriptions s
+INNER JOIN plans p
+    ON s.plan_id = p.plan_id;
+
+
+    -- Q3: Viewing sessions with show details
+    Matches viewing sessions to shows using show_id.
+shows 4 rows. Session 905 is excluded because show 705 does not exist in the shows table
+------------------------------------------------------------------------------------
+SELECT
+    v.session_id,
+    v.user_id,
+    sh.show_title,
+    sh.genre,
+    v.watch_minutes
+FROM viewing_sessions v
+INNER JOIN shows sh
+    ON v.show_id = sh.show_id;
+
+
+-- Q4: Viewing sessions with matching users
+Connects users to their viewing sessions using user_id.
+shows 4 rows. Session 904 is excluded because it references user 7, who does not exist in users.
+-----------------------------------------------------------------------------------------------------
+SELECT
+    u.user_name,
+    u.country,
+    v.session_id,
+    v.show_id,
+    v.watch_minutes
+FROM users u
+INNER JOIN viewing_sessions v
+    ON u.user_id = v.user_id;
+
+    -- Q5: Users with subscriptions and valid plans
+Connects three tables. A record must have a matching user, subscription and plan to appear.
+shows 4 rows. Nomvula appears twice, David once and Anele once. The subscription referencing user 6 is excluded.
+-------------------------------------------------------------------------------------------------------------
+SELECT
+    u.user_name,
+    u.country,
+    p.plan_name,
+    p.monthly_price,
+    s.start_date
+FROM users u
+INNER JOIN subscriptions s
+    ON u.user_id = s.user_id
+INNER JOIN plans p
+    ON s.plan_id = p.plan_id;
+
+   -----------------------Part B — LEFT JOIN (Questions 6–10)--------------------------------
+
+   -- Q6: All users, including those without subscriptions
+   shows all 6 rows. Kabelo and Lerato must appear, even though they have no subscriptions. Their subscription columns show NULL
+   ------------------------------------------------------------------------------------------------------------
+SELECT
+    u.user_id,
+    u.user_name,
+    s.subscription_id,
+    s.start_date
+FROM users u
+LEFT JOIN subscriptions s
+    ON u.user_id = s.user_id;
+
+    -- Q7: All plans, including plans without subscribers
+    shows all 6 rows. Mobile (plan 14) appears with NULL subscription details because nobody subscribed to it.
+    ----------------------------------------------------------------------------------------------------------
+SELECT
+    p.plan_id,
+    p.plan_name,
+    s.subscription_id,
+    s.user_id
+FROM plans p
+LEFT JOIN subscriptions s
+    ON p.plan_id = s.plan_id;
+
+    -- Q8: All shows, including shows never watched
+    shows all 6 rows. Cooking Lab (704) and Wild Earth (706) appear with NULL viewing-session details.
+    ---------------------------------------------------------------------------------------------------
+SELECT
+    sh.show_id,
+    sh.show_title,
+    v.session_id,
+    v.watch_minutes
+FROM shows sh
+LEFT JOIN viewing_sessions v
+    ON sh.show_id = v.show_id;
+
+    -- Q9: All viewing sessions, including sessions with missing users
+    shows 5 rows. Session 904 remains in the result, but its user_name is NULL because user 7 does not exist.
+    -------------------------------------------------------------------------------------------------------------
+SELECT
+    v.session_id,
+    v.show_id,
+    v.watch_minutes,
+    v.user_id,
+    u.user_name
+FROM viewing_sessions v
+LEFT JOIN users u
+    ON v.user_id = u.user_id;
+
+    -- Q10: All users with their subscription plan, if any
+    shows all 6 rows. All five users remain. Kabelo and Lerato have NULL plan details. Nomvula appears twice.
+    ---------------------------------------------------------------------------------------------------------
+SELECT
+    u.user_name,
+    u.country,
+    p.plan_name,
+    p.monthly_price
+FROM users u
+LEFT JOIN subscriptions s
+    ON u.user_id = s.user_id
+LEFT JOIN plans p
+    ON s.plan_id = p.plan_id;
+
+
+    ---------------------------Part C — FULL OUTER JOIN (Questions 11–15)-----------------------------------
+
+
+    -- Q11: All users and all subscriptions
+    (COALESCE is used on the ID columns so orphan rows still show their ID)
+    -----------------------------------------------------------------------
+SELECT
+    COALESCE(u.user_id, s.user_id) AS user_id,
+    u.user_name,
+    s.subscription_id,
+    s.start_date
+FROM users u
+FULL OUTER JOIN subscriptions s
+    ON u.user_id = s.user_id;
+
+    -- Q12: All plans and all subscriptions
+    All five subscriptions are represented, and Mobile (plan 14) is included even though it has no subscribers.
+    -----------------------------------------------------------------------------------------------------------
+SELECT
+    COALESCE(p.plan_id, s.plan_id) AS plan_id,
+    p.plan_name,
+    s.subscription_id,
+    s.user_id
+FROM plans p
+FULL OUTER JOIN subscriptions s
+    ON p.plan_id = s.plan_id;
+
+    -- Q13: All shows and all viewing sessions
+    All shows appear, including shows never watched, Session 905 appears even though its show ID, 705, does not exist in shows, COALESCE ensures that 705 is visible in the result
+    ------------------------------------------------------------------------------------------------------
+SELECT
+    COALESCE(sh.show_id, v.show_id) AS show_id,
+    sh.show_title,
+    v.session_id,
+    v.watch_minutes
+FROM shows sh
+FULL OUTER JOIN viewing_sessions v
+    ON sh.show_id = v.show_id;
+
+    -- Q14: All users and all viewing sessions
+    shows five users, including users without sessions, and session 904 for missing user 7.
+    --------------------------------------------------------------------------------------------------
+SELECT
+    COALESCE(u.user_id, v.user_id) AS user_id,
+    u.user_name,
+    v.session_id,
+    v.show_id,
+    v.watch_minutes
+FROM users u
+FULL OUTER JOIN viewing_sessions v
+    ON u.user_id = v.user_id;
+
+    -- Q15: All users, subscriptions and plans
+Why the two COALESCE expressions?
+- The first preserves user ID 6, even though that user is missing from users.
+- The second preserves plan ID 14, even though it has no subscript
+----------------------------------------------------------------------------------
+SELECT
+    COALESCE(u.user_id, s.user_id) AS user_id,
+    u.user_name,
+    s.subscription_id,
+    COALESCE(s.plan_id, p.plan_id) AS plan_id,
+    p.plan_name
+FROM users u
+FULL OUTER JOIN subscriptions s
+    ON u.user_id = s.user_id
+FULL OUTER JOIN plans p
+    ON s.plan_id = p.plan_id;
